@@ -184,24 +184,7 @@ Eight cases are enough to show the difference between the prompts, not to rank t
 
 ## AI usage log
 
-This project was built with heavy use of AI, all on 27 Dec 2026.
-
-| Tool | Used for |
-|---|---|
-| Claude Code (Claude Opus 5.6) | Wrote the code, tests, deployment files and documentation in this repo, working from the hackathon brief |
-| The same tool | Ran the tests, the load test and the live checks, and fixed what they found |
-| Gemini, Groq and Cloudflare models | Answer requests at run time. They wrote none of the code |
-
-The author directed the work, chose to use only free APIs, created the provider accounts and keys, and deployed the app.
-
-Problems found by testing the AI's own work:
-
-- The dashboard's experiment query failed on an ambiguous column. The integration tests caught it.
-- The first cache threshold, 0.90, missed real paraphrases, which score near 0.82. It is now 0.80, with a second check by a small model.
-- Mistral was assumed to have a free API. The live check returned HTTP 402, so Cloudflare was added.
-- The first live eval ran before the gateway was ready. It now waits, and a run with failed calls is marked failed, not scored.
-
-Commits written with Claude carry a `Co-Authored-By` line.
+Built with Claude Code, as the brief allows. I set the goal and constraints (free APIs only, every item in the brief covered), set up the provider accounts, deployed to Render and worked through the live issues. Claude Code wrote the code, tests and docs from my direction.
 
 ## Known limits
 
