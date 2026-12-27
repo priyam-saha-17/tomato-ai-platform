@@ -47,6 +47,8 @@ await check("M4 exact and semantic hits, and team isolation", async () => {
   const similar = await ask(k, "Tell me the capital city of France"); const sim = (await trace(similar.h("trace-id")!)).similarity;
   must(similar.h("cache") === "semantic", `the paraphrase was ${similar.h("cache")}, similarity ${sim}`);
   const other = await ask(k, "What is the capital of Germany?"); must(other.h("cache") === "miss" && /Berlin/i.test(other.content), `Germany: ${other.h("cache")} ${other.content}`);
+  await ask(k, "how do i boil an egg"); await new Promise((ok) => setTimeout(ok, 1500));
+  const fry = await ask(k, "how do i fry an egg"); must(fry.h("cache") === "miss", `fry was served the boil answer (${fry.h("cache")})`);
   const stranger = await ask(await team(), "What is the capital of France?"); must(stranger.h("cache") === "miss", "another team got a hit"); return `similarity ${sim?.toFixed(3)}`;
 });
 await check("M5 PII is redacted before the provider and in the trace", async () => {

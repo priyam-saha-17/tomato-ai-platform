@@ -139,9 +139,10 @@ export async function chat(req: FastifyRequest, reply: FastifyReply) {
     cache = skip ?? "miss";
     if (cache === "skip") guardrails.cache_skip = uncacheableReason(request, question, !!guardrails.pii);
     if (!skip) {
-      looked = await lookup(team, scope, question);
+      looked = await lookup(team, scope, question, clientGone.signal);
       externalMs += looked.externalMs;
       if (looked.rejected) guardrails.cache_rejected = looked.rejected;
+      if (looked.checkedBy) guardrails.cache_checked_by = looked.checkedBy;
       if (looked.answer) {
         cache = looked.status;
         const a: CachedAnswer = looked.answer;

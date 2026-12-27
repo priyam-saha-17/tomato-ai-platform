@@ -49,13 +49,14 @@ If Redis is down, the list holds 2,000 traces and then drops new ones. We lose t
 
 ## How do you stop the cache from serving a wrong answer?
 
-Similar text does not mean the same answer. Five layers, in `cache.ts` and `cache-safety.ts`:
+Similar text does not mean the same answer. Six layers, in `cache.ts` and `cache-safety.ts`:
 
 1. **Isolation.** Every lookup filters by team id.
 2. **Scope.** System prompt, earlier turns, route, prompt version, output format and sampling settings must be identical. Only the last question may differ.
 3. **Never cached:** personal questions ("my order"), time-sensitive ones ("today"), anything with PII or tools, and answers that were cut off.
-4. **Threshold.** 0.90 by default, set per team.
+4. **Threshold.** 0.80 by default, set per team. On the live link, two wordings of the France question scored 0.82.
 5. **Detail check.** Numbers, names, negation and opposites must agree. "Capital of France" and "capital of Germany" are close as vectors, but the names differ, so it is a miss.
+6. **Second opinion.** If the two questions use the same key words, we reuse the answer. If any key word differs ("boil an egg", "fry an egg"), a small model must confirm they ask the same thing. No clear yes within 2.5 seconds means a miss.
 
 A wrong miss costs a fraction of a rupee. A wrong hit costs trust. Every doubt becomes a miss.
 

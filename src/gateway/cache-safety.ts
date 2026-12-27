@@ -42,6 +42,17 @@ export function mismatch(a: string, b: string): string | null {
   return null;
 }
 
+// Words that can be added or dropped without changing the answer.
+const HARMLESS = new Set("city exactly actually basically kindly quickly briefly short simple simply words sentence sentences way ways steps get know help want need like just also really there here have has had be been being any some so then than from by about into me us we they he she".split(" "));
+const stem = (w: string) => (w.length > 4 ? w.replace(/(ing|ed|es|s|e)$/, "") : w);
+const keyWords = (s: string) => new Set(words(s).filter((w) => !STARTERS.has(w) && !HARMLESS.has(w)).map(stem));
+
+/** True when both questions use the same key words, only arranged differently. Then no second opinion is needed. */
+export function sameKeyWords(a: string, b: string) {
+  const ka = keyWords(a), kb = keyWords(b);
+  return ka.size > 0 && ka.size === kb.size && [...ka].every((w) => kb.has(w));
+}
+
 /** Questions whose right answer depends on when, or by whom, they are asked. */
 const TIME_SENSITIVE = /\b(today|tonight|now|current(ly)?|latest|recent(ly)?|yesterday|tomorrow|this (week|month|year)|right now|live|aaj|abhi)\b|आज|अभी|कल/iu;
 const PERSONAL = /\b(my|mine|our) (\w+ )?(order|orders|account|refund|refunds|balance|payment|payments|address|name|delivery|subscription|invoice|bill|ticket|booking|profile|password)\b|मेरा|मेरी|मेरे/iu;
@@ -54,6 +65,7 @@ export function uncacheableReason(request: any, question: string, hasPii: boolea
   if ((request.temperature ?? 0) > 1) return "asks for variety";
   if (request.messages.some((m: any) => Array.isArray(m.content) && m.content.some((p: any) => p.type !== "text"))) return "contains non-text input";
   if (TIME_SENSITIVE.test(question)) return "time-sensitive question";
-  if (PERSONAL.test(question)) return "personal question";
+  // "How do I reset my password?" has one answer for everyone. "Where is my order?" does not.
+  if (PERSONAL.test(question) && !/^\W*(how (do|can|to|should|would) |what('s| is| are) the (way|steps|process|best way)|steps to )/i.test(question)) return "personal question";
   return null;
 }

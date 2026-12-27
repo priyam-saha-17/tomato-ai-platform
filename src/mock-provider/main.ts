@@ -35,6 +35,7 @@ function decide(body: any): { content: string | null; tool_calls?: any[] } {
   }
   if (body.tools?.length && last.role !== "tool") return call(body.tools[0].function.name, { city: "Pune" });
   if (text.startsWith("<message>")) return { content: JSON.stringify({ topic: /ballot/.test(text) ? "politics" : null }) };
+  if (text.startsWith("<question_a>")) return { content: JSON.stringify({ same: !/frozen/.test(text) }) };
   if (body.response_format || /JSON only/.test(JSON.stringify(body.messages))) return { content: JSON.stringify({ city: "Pune", decision: "reject" }) };
   return { content: `You said: ${text}` };
 }

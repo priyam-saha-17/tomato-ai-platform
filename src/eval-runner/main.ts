@@ -58,6 +58,9 @@ async function runEvalOnce(runId: string) {
           [runId, version, modelId, i, output, passed, error, r.headers.get("x-tomato-trace-id"), r.ms, u?.total_tokens ?? 0, model && u ? costMicro(model, u.prompt_tokens, u.completion_tokens) : 0]);
       }
     }));
+    // An outage is not a wrong answer. If a model could not be reached, say so and do not rank it.
+    const broken = await q("SELECT model, count(*)::int AS n FROM eval_results WHERE run_id = $1 AND error IS NOT NULL GROUP BY model", [runId]);
+    if (broken.length) throw new Error(`Not a fair comparison: ${broken.map((b) => `${b.n} calls to ${b.model} failed`).join(", ")}.`);
     await q("UPDATE eval_runs SET status = 'done', finished_at = now() WHERE id = $1", [runId]);
   } catch (e: any) {
     await q("UPDATE eval_runs SET status = 'failed', error = $2, finished_at = now() WHERE id = $1", [runId, e.message]);

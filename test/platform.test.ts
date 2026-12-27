@@ -129,6 +129,7 @@ test("M4: exact and semantic hits, details that differ, and team isolation", asy
   const similar = await cache(api_key, "What is the best way to store coriander leaves at home");
   assert.equal(similar.state, "semantic");
   assert.equal((await cache(api_key, "What is the best way to store fresh coriander leaves at home for 3 days")).state, "miss");
+  assert.equal((await cache(api_key, "What is the best way to store frozen coriander leaves at home")).state, "miss"); // refused by the model check
   assert.equal((await cache(api_key, "What is the best way to store fresh coriander leaves at home", { "x-tomato-cache": "bypass" })).state, "bypass");
   assert.equal((await cache((await newTeam()).api_key, "What is the best way to store fresh coriander leaves at home")).state, "miss");
   await admin(`/api/teams/${team_id}`, "PATCH", { cache_ttl_s: 1 });

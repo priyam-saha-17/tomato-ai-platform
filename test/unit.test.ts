@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { redactText, redactMessages } from "../src/shared/pii.ts";
-import { mismatch, uncacheableReason } from "../src/gateway/cache-safety.ts";
+import { mismatch, sameKeyWords, uncacheableReason } from "../src/gateway/cache-safety.ts";
 import { Breaker, BREAKER } from "../src/gateway/breaker.ts";
 import { outputChecker } from "../src/gateway/schema.ts";
 import { buildBody } from "../src/gateway/provider.ts";
@@ -46,11 +46,17 @@ test("cache safety: same meaning passes, different detail is refused", () => {
   for (const [a, b] of [["What is the capital of France?", "What is the capital of Germany?"], ["capital of france", "What is the capital of Germany?"], ["What is 12 + 5?", "What is 12 + 6?"],
     ["Is it safe to reheat rice?", "Is it not safe to reheat rice?"], ["How do I enable alerts?", "How do I disable alerts?"], ["refund for 2 items", "refund for three items"]]) assert.ok(mismatch(a!, b!), `${a} / ${b}`);
 });
+test("cache safety: reordered wording passes, a swapped or added word needs a model check", () => {
+  assert.ok(sameKeyWords("What is the capital of France?", "Tell me the capital city of France"));
+  assert.ok(!sameKeyWords("how do I boil an egg", "how do I fry an egg"));
+  assert.ok(!sameKeyWords("What is the capital of France?", "What was the oldest capital of France?"));
+});
 test("cache safety: risky requests are never cached", () => {
   const r = (over: object = {}) => ({ messages: [{ role: "user", content: "x" }], ...over });
   assert.equal(uncacheableReason(r(), "What is a biryani?", false), null);
   assert.ok(uncacheableReason(r(), "What is the weather today?", false));
   assert.ok(uncacheableReason(r(), "Where is my order?", false));
+  assert.equal(uncacheableReason(r(), "How do I reset my password?", false), null);
   assert.ok(uncacheableReason(r(), "What is a biryani?", true));
   assert.ok(uncacheableReason(r({ tools: [{}] }), "What is a biryani?", false));
 });

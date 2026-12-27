@@ -39,8 +39,9 @@ export async function migrate() {
     await q("INSERT INTO datasets (name, cases) VALUES ($1,$2) ON CONFLICT DO NOTHING", [name, JSON.stringify(cases)]);
   }
   if ((await q("SELECT count(*) AS n FROM shop_orders"))[0].n === 0) await resetShop();
-  // Start one real eval on the first deployment, so the Evals page is not empty. Two models from two providers.
-  if (!env.mockProviders && !(await q("SELECT 1 FROM eval_runs WHERE status <> 'failed' LIMIT 1")).length) {
+  // Start one real eval if none has finished cleanly yet, so the Evals page is not empty. Two models from two providers.
+  if (!env.mockProviders && !(await q(`SELECT 1 FROM eval_runs r WHERE status IN ('queued','running')
+    OR (status = 'done' AND NOT EXISTS (SELECT 1 FROM eval_results x WHERE x.run_id = r.id AND x.error IS NOT NULL)) LIMIT 1`)).length) {
     const pair = ["@cf/mistralai/mistral-small-3.1-24b-instruct", "openai/gpt-oss-20b", "gemini-3.1-flash-lite"].filter((id) => findModel(id)).slice(0, 2);
     if (pair.length === 2) await q("INSERT INTO eval_runs (id, prompt_name, versions, models, dataset) VALUES ($1,'refund-triage','{1,2}',$2,'refund-triage-cases')", [newId("run"), pair]);
   }

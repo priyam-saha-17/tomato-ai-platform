@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS teams (
   token_budget    bigint  NOT NULL DEFAULT 2000000,    -- per calendar month
   blocked_topics  text[]  NOT NULL DEFAULT '{}',
   cache_enabled   boolean NOT NULL DEFAULT true,
-  cache_threshold real    NOT NULL DEFAULT 0.90,
+  cache_threshold real    NOT NULL DEFAULT 0.80,
   cache_ttl_s     integer NOT NULL DEFAULT 3600,
   shadow_model    text,                                -- candidate model for shadow traffic
   shadow_pct      integer NOT NULL DEFAULT 0 CHECK (shadow_pct BETWEEN 0 AND 100),
@@ -124,3 +124,12 @@ CREATE TABLE IF NOT EXISTS shop_refunds (
   id text PRIMARY KEY, order_id text NOT NULL UNIQUE REFERENCES shop_orders(id),   -- UNIQUE = one refund per order
   amount_inr numeric NOT NULL, reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Real embeddings put paraphrases near 0.82, so the first default of 0.90 missed them. This moves teams
+-- still on the old default, once: it only runs while the column default is the old one.
+DO $$ BEGIN
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'teams' AND column_name = 'cache_threshold') LIKE '%0.9%' THEN
+    UPDATE teams SET cache_threshold = 0.80 WHERE cache_threshold = 0.90::real;
+    ALTER TABLE teams ALTER COLUMN cache_threshold SET DEFAULT 0.80;
+  END IF;
+END $$;
