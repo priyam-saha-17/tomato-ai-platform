@@ -11,7 +11,30 @@ curl $URL/v1/chat/completions -H "Authorization: Bearer $KEY" -H "Content-Type: 
 
 Any OpenAI SDK works by changing only `base_url` and `api_key`.
 
+## Test logins
+
+Nothing on the live link needs an account.
+
+| To do this | Use |
+|---|---|
+| View dashboards, traces, prompts and evals | No login. Reading is open |
+| Call the gateway | A team key. In the [Playground](https://tomato-ai-platform-65cb.onrender.com/#playground), press **Create demo key**, or `curl -X POST $URL/api/eval/team -H "Content-Type: application/json" -d '{"rpm": 60, "budget_inr": 5}'` |
+| Try the [refund agent](https://tomato-ai-platform-65cb.onrender.com/#agent) | No login. Use the order ids below |
+| Change teams, prompts, evals or experiments | **Admin sign-in** with the `ADMIN_TOKEN`. It is shared privately, never in this repo. Locally, it is the value in your `.env` |
+
+| Mock order | Say | Expected result |
+|---|---|---|
+| `TOM-1003` | The idli was missing | ₹80 refund, the price of the item |
+| `TOM-1002` | It came late | ₹112 refund, 25% of the order |
+| `TOM-1005` | It never arrived | ₹220 refund, the full order |
+| `TOM-1004` | I got the wrong order | Goes to a human, because it is above ₹2,000 |
+| `TOM-1006` | An item was missing | Refused, because it is older than 48 hours |
+
+Each order can be refunded once, and all orders pass the 48-hour limit in time. **Reset mock orders** on the agent page makes them fresh again.
+
 ## Architecture
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the request path, the data model and the trade-offs. In short:
 
 ```mermaid
 flowchart LR
@@ -57,7 +80,20 @@ Without Docker, with Postgres 16 + pgvector and Redis running locally: `npm ci &
 
 **Deploy for free:** in [Render](https://dashboard.render.com), choose New > Blueprint, pick this repo, and paste the provider keys. `render.yaml` creates the web service, Postgres and Redis. Your `ADMIN_TOKEN` is generated; find it under the service's Environment tab.
 
-## What it does
+## Feature status
+
+As of 27 Dec 2026. "Working" means built, tested and checked on the live link with real models.
+
+| Feature | Status |
+|---|---|
+| M1 to M8, the must-haves | **Working** |
+| G1 Admin UI | **Working** |
+| G2 Load test: 50 streams, p95 overhead under 50 ms | **Met on a 4-core machine** (10.6 ms). **Not met on the free live machine**, which has 0.1 CPU. See [Known limits](#known-limits) |
+| G3 Shadow traffic | **Working** |
+| Bonus: MCP server, A/B routing, Hindi PII | **Working** |
+| Mistral as a fourth provider | Built, off on the live link: its free mode does not include API calls |
+
+What each one does and where to find it:
 
 | | Requirement | How | Where |
 |---|---|---|---|
@@ -145,6 +181,27 @@ Eight cases are enough to show the difference between the prompts, not to rank t
 - **PII stays redacted in the answer too.** The model only ever sees `[REDACTED_PHONE]`, so it cannot repeat the number.
 - **If Redis is down**, limits fail open: requests are served and spend is still recorded once traces arrive.
 - **If the topic classifier is down**, the word layer still blocks and the trace says the classifier was unavailable.
+
+## AI usage log
+
+This project was built with heavy use of AI, all on 27 Dec 2026.
+
+| Tool | Used for |
+|---|---|
+| Claude Code (Claude Opus 5.6) | Wrote the code, tests, deployment files and documentation in this repo, working from the hackathon brief |
+| The same tool | Ran the tests, the load test and the live checks, and fixed what they found |
+| Gemini, Groq and Cloudflare models | Answer requests at run time. They wrote none of the code |
+
+The author directed the work, chose to use only free APIs, created the provider accounts and keys, and deployed the app.
+
+Problems found by testing the AI's own work:
+
+- The dashboard's experiment query failed on an ambiguous column. The integration tests caught it.
+- The first cache threshold, 0.90, missed real paraphrases, which score near 0.82. It is now 0.80, with a second check by a small model.
+- Mistral was assumed to have a free API. The live check returned HTTP 402, so Cloudflare was added.
+- The first live eval ran before the gateway was ready. It now waits, and a run with failed calls is marked failed, not scored.
+
+Commits written with Claude carry a `Co-Authored-By` line.
 
 ## Known limits
 
