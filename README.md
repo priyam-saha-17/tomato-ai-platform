@@ -127,6 +127,17 @@ Measured on 27 Dec 2026 on a 4-core cloud VM, with 50 streams open at all times,
 
 Overhead is the gateway's own time before the first token. Waiting for a provider, an embedding or the topic classifier is excluded. The test uses the built-in fake provider (300 ms to first token, 20 ms per token), because free provider quotas are only a few requests a minute.
 
+## Checked on the live link
+
+`scripts/smoke.ts` passed 23 of 23 checks on 27 Dec 2026 with real Gemini and Groq models. The first eval, 8 refund cases on each of 2 models:
+
+| Prompt | gemini-3.1-flash-lite | gpt-oss-20b (Groq) |
+|---|---|---|
+| `refund-triage` v1, no policy | 75% | 50% |
+| `refund-triage` v2, written policy | **100%** | 88% |
+
+Eight cases are enough to show the difference between the prompts, not to rank the models.
+
 ## Choices worth knowing
 
 - **Cost** uses published paid prices at ₹92 per dollar, even on free keys, so budgets behave as they would in production. Prices are in `config/models.json`.
