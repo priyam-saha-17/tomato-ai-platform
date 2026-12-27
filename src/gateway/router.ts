@@ -98,6 +98,9 @@ export async function route(r: RouteRequest): Promise<JsonResult | StreamResult>
         }
         // A quick 5xx is often a blip, so retry once. A timeout already cost the user seconds: move on.
         if ((err.kind === "server" || err.kind === "network") && retry < SAME_MODEL_RETRIES) { await sleep(backoffMs(retry)); continue; }
+        // A rejected key or a retired model will not fix itself, so it goes to the back of the line for a while.
+        if (err.kind === "not_found") restingUntil.set(model.id, Date.now() + err.retryAfterMs);
+        if (err.kind === "auth") for (const m of models) if (m.provider === model.provider) restingUntil.set(m.id, Date.now() + err.retryAfterMs);
         if (unhealthy || err.kind === "auth") failedProviders.add(model.provider);
         break;
       }
@@ -110,7 +113,7 @@ function exhausted(r: RouteRequest, last?: ProviderError): ApiError {
   // If every provider called the request itself invalid, it is the caller's mistake, not an outage.
   const real = r.attempts.filter((a) => a.outcome !== "breaker_open");
   if (last && real.length && real.every((a) => a.outcome === "bad_request")) return new ApiError(400, "provider_rejected_request", last.message);
-  if (real.length && real.every((a) => a.outcome === "rate_limit")) {
+  if (real.length && real.some((a) => a.outcome === "rate_limit") && real.every((a) => a.outcome === "rate_limit" || a.outcome === "auth" || a.outcome === "not_found")) {
     return new ApiError(429, "providers_rate_limited", "Every available provider is rate limited right now. Try again shortly.", "rate_limit_error", { "retry-after": "20" });
   }
   return new ApiError(503, "all_providers_failed", `No provider could serve this request. Last error: ${last?.message ?? "all circuit breakers are open"}`, "server_error", { "retry-after": "15" });

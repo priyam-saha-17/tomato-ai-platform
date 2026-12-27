@@ -16,7 +16,10 @@ const file = JSON.parse(readFileSync(new URL("../../config/models.json", import.
 export const providers = new Map<string, Provider>();
 for (const [name, p] of Object.entries<any>(file.providers)) {
   const apiKey = env.mockProviders ? "mock" : (process.env[p.keyEnv] ?? "").trim();
-  if (apiKey) providers.set(name, { name, baseUrl: env.mockProviders ? `${env.mockUrl}/${name}` : p.baseUrl, apiKey });
+  // A URL may contain ${ENV_NAME}, for providers whose address includes an account id.
+  let complete = true;
+  const baseUrl = p.baseUrl.replace(/\$\{(\w+)\}/g, (_: string, key: string) => { const v = (process.env[key] ?? "").trim(); if (!v) complete = false; return v; });
+  if (apiKey && (complete || env.mockProviders)) providers.set(name, { name, baseUrl: env.mockProviders ? `${env.mockUrl}/${name}` : baseUrl, apiKey });
 }
 
 export const allModels: Model[] = file.models;

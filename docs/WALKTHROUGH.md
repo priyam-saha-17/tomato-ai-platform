@@ -39,7 +39,7 @@ If Redis is down, the list holds 2,000 traces and then drops new ones. We lose t
 
 **Why both a count and a rate?** One failure out of one call is 100%, but means little. Six failures out of a thousand is a blip.
 
-**What counts as a failure?** 5xx, network errors and timeouts. A 429 means "busy", not "broken", so that one model rests until its limit resets, and other models at the same provider stay usable.
+**What counts as a failure?** 5xx, network errors and timeouts. A rejected key, an unpaid plan or a retired model is a setup problem, so it rests for 10 minutes instead. A 429 means "busy", not "broken", so that one model rests until its limit resets, and other models at the same provider stay usable.
 
 **Why does the chaos header not open the real breaker?** The header promises failure "for that request". Chaos failures go to a separate breaker per team, so a test cannot cause an outage for others.
 
@@ -105,4 +105,4 @@ With several gateways, breaker state should move to Redis, so they learn about a
 
 **Why skip the Aadhaar checksum?** A customer who mistypes one digit still typed almost all of a real number. Hiding too much is safer.
 
-**Why is `max_tokens` raised to 256 on Groq?** Those models think before they answer, and thinking uses the same allowance. A small limit would return an empty answer.
+**Why is `max_tokens` raised to 256 for gpt-oss models?** They think before they answer, and thinking uses the same allowance. A small limit would return an empty answer.

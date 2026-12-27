@@ -3,6 +3,7 @@
   "providers": {
     "gemini": { "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "keyEnv": "GEMINI_API_KEY" },
     "groq": { "baseUrl": "https://api.groq.com/openai/v1", "keyEnv": "GROQ_API_KEY" },
+    "cloudflare": { "baseUrl": "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1", "keyEnv": "CLOUDFLARE_API_TOKEN" },
     "mistral": { "baseUrl": "https://api.mistral.ai/v1", "keyEnv": "MISTRAL_API_KEY" }
   },
   "models": [
@@ -10,10 +11,13 @@
     { "id": "gemini-3.1-flash-lite", "provider": "gemini", "inUsd": 0.25, "outUsd": 1.50, "quality": 0.86, "priorMs": 800, "jsonSchema": true },
     { "id": "openai/gpt-oss-120b", "provider": "groq", "inUsd": 0.33, "outUsd": 0.71, "quality": 0.90, "priorMs": 600, "jsonSchema": false },
     { "id": "openai/gpt-oss-20b", "provider": "groq", "inUsd": 0.17, "outUsd": 0.36, "quality": 0.80, "priorMs": 400, "jsonSchema": false },
+    { "id": "@cf/mistralai/mistral-small-3.1-24b-instruct", "provider": "cloudflare", "inUsd": 0.351, "outUsd": 0.555, "quality": 0.82, "priorMs": 1200, "jsonSchema": false },
+    { "id": "@cf/openai/gpt-oss-20b", "provider": "cloudflare", "inUsd": 0.20, "outUsd": 0.30, "quality": 0.79, "priorMs": 900, "jsonSchema": false },
     { "id": "mistral-small-latest", "provider": "mistral", "inUsd": 0.15, "outUsd": 0.60, "quality": 0.84, "priorMs": 1000, "jsonSchema": true },
     { "id": "ministral-8b-2512", "provider": "mistral", "inUsd": 0.15, "outUsd": 0.15, "quality": 0.75, "priorMs": 700, "jsonSchema": true }
   ],
   "embeddings": [
+    { "id": "@cf/baai/bge-m3", "provider": "cloudflare" },
     { "id": "gemini-embedding-001", "provider": "gemini" },
     { "id": "gemini-embedding-2", "provider": "gemini" },
     { "id": "mistral-embed", "provider": "mistral" }

@@ -40,8 +40,8 @@ export async function migrate() {
   }
   if ((await q("SELECT count(*) AS n FROM shop_orders"))[0].n === 0) await resetShop();
   // Start one real eval on the first deployment, so the Evals page is not empty. Two models from two providers.
-  if (!env.mockProviders && !(await q("SELECT 1 FROM eval_runs LIMIT 1")).length) {
-    const pair = ["mistral-small-latest", "gemini-3.1-flash-lite", "openai/gpt-oss-20b"].filter((id) => findModel(id)).slice(0, 2);
+  if (!env.mockProviders && !(await q("SELECT 1 FROM eval_runs WHERE status <> 'failed' LIMIT 1")).length) {
+    const pair = ["@cf/mistralai/mistral-small-3.1-24b-instruct", "openai/gpt-oss-20b", "gemini-3.1-flash-lite"].filter((id) => findModel(id)).slice(0, 2);
     if (pair.length === 2) await q("INSERT INTO eval_runs (id, prompt_name, versions, models, dataset) VALUES ($1,'refund-triage','{1,2}',$2,'refund-triage-cases')", [newId("run"), pair]);
   }
   log("migrate", "database ready");

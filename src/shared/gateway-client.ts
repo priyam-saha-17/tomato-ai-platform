@@ -14,7 +14,12 @@ export async function callGateway(apiKey: string, body: object, headers: Record<
 /** Free provider tiers allow few calls per minute, so background work waits out 429s. */
 export async function callPatiently(apiKey: string, body: object, headers: Record<string, string>, tries = 6): Promise<GatewayReply> {
   for (let i = 1; ; i++) {
-    const r = await callGateway(apiKey, body, headers);
+    let r: GatewayReply;
+    try { r = await callGateway(apiKey, body, headers); } catch (e) {
+      if (i >= tries) throw e;                       // the gateway may still be starting
+      await new Promise((ok) => setTimeout(ok, 5_000));
+      continue;
+    }
     const temporary = r.status === 503 || (r.status === 429 && r.body?.error?.code !== "budget_exceeded" && r.body?.error?.code !== "token_budget_exceeded");
     if (!temporary || i >= tries) return r;
     await new Promise((ok) => setTimeout(ok, (Number(r.headers.get("retry-after")) || 10) * 1_000));

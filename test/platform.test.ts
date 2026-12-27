@@ -9,7 +9,7 @@ before(async () => { stop = await boot(); });
 after(async () => { await stop(); });
 beforeEach(async () => { await mockReset(); });
 
-const PROVIDERS = ["gemini", "groq", "mistral"];
+const PROVIDERS = ["gemini", "groq", "cloudflare", "mistral"];
 const sdk = (apiKey: string) => new OpenAI({ apiKey, baseURL: `${GATEWAY}/v1`, maxRetries: 0 });
 const tools: any = [{ type: "function", function: { name: "get_weather", parameters: { type: "object", properties: { city: { type: "string" } } } } }];
 const user = (content: string) => [{ role: "user" as const, content }];

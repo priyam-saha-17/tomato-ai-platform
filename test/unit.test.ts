@@ -88,6 +88,10 @@ test("provider bodies: quirks are handled and the user field is not forwarded", 
   assert.equal(m.user, undefined); assert.equal(m.tool_choice, "any");
   assert.ok(buildBody({ id: "g", provider: "gemini" } as any, { messages: history }, true).messages[0].tool_calls[0].extra_content.google.thought_signature);
 });
+test("provider bodies: Cloudflare and gpt-oss need room to think and no JSON mode", () => {
+  const b = buildBody({ id: "@cf/openai/gpt-oss-20b", provider: "cloudflare", jsonSchema: false } as any, { max_tokens: 10, response_format: { type: "json_schema", json_schema: { schema: { type: "object" } } }, messages: [{ role: "assistant", content: null }] }, false);
+  assert.equal(b.max_tokens, 256); assert.equal(b.response_format, undefined); assert.match(b.messages[0].content, /JSON Schema/); assert.equal(b.messages[1].content, "");
+});
 test("blocked topics: word layer", () => {
   assert.equal(wordMatch("Who won the cricket match?", ["cricket"]), "cricket");
   assert.equal(wordMatch("Is this antibiotic dosage fine?", ["medical advice"]), "medical advice");

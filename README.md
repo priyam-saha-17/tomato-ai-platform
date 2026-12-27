@@ -2,7 +2,7 @@
 
 One OpenAI-compatible gateway in front of several LLM providers, for all of Tomato's product teams. It routes, falls back, caches, redacts personal data, enforces budgets, versions prompts, runs evals and traces every request. A refund agent runs on top of it to prove it works.
 
-**Live link:** _added after deployment_
+**Live link:** https://tomato-ai-platform-65cb.onrender.com
 
 ```bash
 curl $URL/v1/chat/completions -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
@@ -22,7 +22,7 @@ flowchart LR
   N --> A[Refund agent]
   A -->|HTTP, team key| G
   E[Eval runner] -->|HTTP, team key| G
-  G --> P1[Gemini] & P2[Groq] & P3[Mistral]
+  G --> P1[Gemini] & P2[Groq] & P3[Cloudflare]
   G <-->|limits, exact cache| R[(Redis)]
   G <-->|semantic cache| PG[(Postgres + pgvector)]
   G -.->|after the response| Q[[Redis Streams]]
@@ -61,7 +61,7 @@ Without Docker, with Postgres 16 + pgvector and Redis running locally: `npm ci &
 
 | | Requirement | How | Where |
 |---|---|---|---|
-| M1 | Gateway | SSE streaming, tool calls, 3 providers, per-team hashed keys | `gateway/chat.ts`, `provider.ts` |
+| M1 | Gateway | SSE streaming, tool calls, Gemini, Groq and Cloudflare (Mistral optional), per-team hashed keys | `gateway/chat.ts`, `provider.ts` |
 | M2 | Routing, resilience | `cheapest`, `fastest` (live latency), `best`; retry with backoff and jitter, fallback, circuit breaker, chaos header | `gateway/router.ts`, `breaker.ts` |
 | M3 | Budgets, limits | Atomic Lua check of rpm, ₹ and tokens; in-flight reservations; billed from the provider's own counts | `gateway/limits.ts` |
 | M4 | Semantic cache | Exact match, then pgvector similarity with safety checks; threshold and TTL per team | `gateway/cache.ts`, `cache-safety.ts` |

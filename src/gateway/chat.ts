@@ -292,9 +292,13 @@ function tidy(choice: any) {
   message.content ??= message.tool_calls?.length ? null : "";
   if (Array.isArray(message.content)) message.content = textOf(message.content.filter((p: any) => p.type === "text"));
   if (!message.tool_calls?.length) delete message.tool_calls;
+  else message.tool_calls = message.tool_calls.map((c: any) => ({ ...c, type: "function", function: { ...c.function, arguments: argsText(c.function?.arguments) } }));
   const finish = message.tool_calls ? "tool_calls" : choice.finish_reason ?? "stop";
   return { message, finish };
 }
+
+/** The OpenAI format wants arguments as a JSON string; some providers send an object. */
+const argsText = (a: unknown) => (typeof a === "string" ? a : a == null ? "" : JSON.stringify(a));
 
 const completion = (id: string, model: string, message: any, finish: string, usage: any) => ({
   id: `chatcmpl-${id}`, object: "chat.completion", created: Math.floor(Date.now() / 1000), model,
@@ -372,6 +376,7 @@ function mergeToolCall(calls: any[], t: any) {
   const call = (calls[index] ??= { id: t.id, type: "function", function: { name: "", arguments: "" } });
   if (t.extra_content) call.extra_content = t.extra_content;
   if (t.function?.name) call.function.name = t.function.name;
-  call.function.arguments += t.function?.arguments ?? "";
-  return { ...t, index };
+  const args = argsText(t.function?.arguments);
+  call.function.arguments += args;
+  return { ...t, index, ...(t.function ? { function: { ...t.function, arguments: args } } : {}) };
 }

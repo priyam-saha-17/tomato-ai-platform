@@ -68,8 +68,29 @@ await check("M8 refund agent", async () => {
 await check("Bonus MCP server", async () => { const r = (await (await fetch(`${base}/mcp`, { method: "POST", headers: json, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "spend_by_team", arguments: { period: "today" } } }) })).json()) as any; const a = JSON.parse(r.result.content[0].text); must(a.top_spender, "no spender"); return `top spender today: ${a.top_spender}`; });
 await check("Bonus Hindi PII", async () => { const r = await ask(key, "मेरा नंबर ९८७६५४३२१० है। इसे दोहराओ।"); must((await trace(r.h("trace-id")!)).guardrails.pii?.PHONE === 1, "not detected"); });
 
+await check("M6 eval compares v1 and v2 on 2 models", async () => {
+  const runs = (await (await fetch(`${base}/api/evals`)).json()) as any[]; const run = runs.find((r) => r.status === "done"); must(run, `runs: ${runs.map((r) => `${r.status} ${r.error ?? ""}`).join(", ") || "none"}`);
+  const r = (await (await fetch(`${base}/api/evals/${run.id}`)).json()) as any; must(r.summary.length >= 4, "not 2 versions x 2 models");
+  return r.summary.map((c: any) => `v${c.version} ${c.model} ${Math.round(c.accuracy * 100)}%`).join(", ");
+});
 if (adminToken) {
   const auth = { ...json, authorization: `Bearer ${adminToken}` };
+  const call = async (path: string, method = "GET", body?: object) => { const r = await fetch(`${base}${path}`, { method, headers: auth, body: body ? JSON.stringify(body) : undefined }); const j = (await r.json()) as any; must(r.ok, `${path}: ${JSON.stringify(j)}`); return j; };
+  await check("G3 shadow traffic and bonus A/B routing", async () => {
+    const live = ((await call("/api/catalog")).models as any[]).filter((m) => m.available); const [a, b] = [live[0], live.find((m) => m.provider !== live[0].provider)];
+    const t = (await call("/api/teams")).find((x: any) => x.name === "experiments-demo") ?? (await call("/api/teams", "POST", { name: "experiments-demo", budget_inr: 20 }));
+    await call(`/api/teams/${t.id}`, "PATCH", { shadow_model: b.id, shadow_pct: 100, experiment: { name: "model-test", variants: [{ name: "A", weight: 50, model: a.id }, { name: "B", weight: 50, model: b.id }] } });
+    const { api_key } = await call(`/api/teams/${t.id}/keys`, "POST", { name: "live-check", rpm: 60 });
+    const seen = new Set<string>();
+    for (const [i, dish] of ["dosa", "biryani", "paneer tikka", "vada pav", "chole", "idli"].entries()) {
+      const r = await ask(api_key, { user: `customer-${i}`, messages: [{ role: "user", content: `Describe ${dish} in one sentence.` }] }); must(r.status === 200, r.text.slice(0, 200)); seen.add(r.h("variant")!);
+      await fetch(`${base}/v1/feedback`, { method: "POST", headers: { ...json, authorization: `Bearer ${api_key}` }, body: JSON.stringify({ trace_id: r.h("trace-id"), score: r.content.toLowerCase().includes(dish) ? 1 : 0 }) });
+    }
+    let shadow: any; for (let i = 0; i < 15 && !shadow; i++) { await new Promise((ok) => setTimeout(ok, 2000)); shadow = (await call("/api/shadow")).pairs.find((p: any) => p.team === "experiments-demo"); }
+    await call(`/api/teams/${t.id}`, "PATCH", { shadow_pct: 0 }); // stop copying, so the free quota is kept for real use
+    must(shadow, "no shadow result"); must(seen.size === 2, `only saw variant ${[...seen]}`); must((await call("/api/experiments")).length >= 2, "no A/B report");
+    return `similarity ${shadow.avg_similarity?.toFixed(2)}`;
+  });
   await check("M6 promote and roll back without a deploy", async () => {
     for (const version of [2, 1]) {
       await fetch(`${base}/api/prompts/refund-triage/promote`, { method: "POST", headers: auth, body: JSON.stringify({ version }) }); await new Promise((ok) => setTimeout(ok, 400));

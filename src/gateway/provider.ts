@@ -4,7 +4,7 @@ import { providers, type Model } from "../shared/catalog.ts";
 import { env } from "../shared/env.ts";
 import { redactText } from "../shared/pii.ts";
 
-export type FailureKind = "rate_limit" | "server" | "timeout" | "network" | "auth" | "bad_request" | "cancelled";
+export type FailureKind = "rate_limit" | "server" | "timeout" | "network" | "auth" | "not_found" | "bad_request" | "cancelled";
 export class ProviderError extends Error {
   kind: FailureKind; status: number; retryAfterMs: number;
   constructor(kind: FailureKind, status: number, message: string, retryAfterMs = 0) {
@@ -27,14 +27,19 @@ export function buildBody(model: Model, request: any, stream: boolean) {
     // No native schema support: describe the schema in words. Our own validator checks the result either way.
     const schema = JSON.stringify(body.response_format.json_schema?.schema ?? {});
     body.messages = [{ role: "system", content: `Reply with only a JSON object that matches this JSON Schema:\n${schema}` }, ...body.messages];
-    if (body.tools) delete body.response_format; else body.response_format = { type: "json_object" };
+    // Cloudflare does not support JSON mode on every model, so there we rely on the instruction and our validator.
+    if (body.tools || model.provider === "cloudflare") delete body.response_format; else body.response_format = { type: "json_object" };
   }
 
-  if (model.provider === "groq") {
-    // These are reasoning models: keep reasoning short, and leave room for the visible answer.
+  if (model.id.includes("gpt-oss")) {
+    // These models think first, from the same token allowance: keep thinking short and leave room for the answer.
     body.reasoning_effort = "low";
-    if (body.max_tokens) { body.max_completion_tokens = Math.max(body.max_tokens, 256); delete body.max_tokens; }
-    delete body.presence_penalty; delete body.frequency_penalty;
+    if (body.max_tokens) body.max_tokens = Math.max(body.max_tokens, 256);
+  }
+  if (model.provider === "groq") { delete body.presence_penalty; delete body.frequency_penalty; }
+  if (model.provider === "cloudflare") {
+    body.max_tokens ??= 2_048; // Cloudflare's own default is short enough to cut answers off
+    body.messages = body.messages.map((m: any) => (m.content == null ? { ...m, content: "" } : m));
   }
   if (model.provider === "mistral") {
     if (body.seed !== undefined) { body.random_seed = body.seed; delete body.seed; }
@@ -116,14 +121,17 @@ export function toProviderError(e: any, provider: string): ProviderError {
 
 function classify(res: Response, text: string): ProviderError {
   let message = text;
-  try { const j = JSON.parse(text); const err = Array.isArray(j) ? j[0]?.error : j.error ?? j; message = err?.message ?? err?.detail ?? text; } catch { /* not JSON */ }
+  try { const j = JSON.parse(text); const err = Array.isArray(j) ? j[0]?.error : j.error ?? j.errors?.[0] ?? j; message = err?.message ?? err?.detail ?? text; } catch { /* not JSON */ }
   if (typeof message !== "string") message = JSON.stringify(message);
   const s = res.status;
-  if (s === 429 || s === 402) {
+  // No quota left until a person changes the account: unpaid plan, or a spending cap. Not worth asking again soon.
+  if (s === 402 || (s === 429 && /spending cap|billing details/i.test(message))) return new ProviderError("auth", s, message, 10 * 60_000);
+  if (s === 429) {
     const seconds = Number(res.headers.get("retry-after")) || Number(/(?:retry|try again) in ([\d.]+)s/i.exec(message)?.[1]) || 0;
     return new ProviderError("rate_limit", s, message, seconds * 1000);
   }
-  if (s === 401 || s === 403) return new ProviderError("auth", s, message);
+  if (s === 401 || s === 403) return new ProviderError("auth", s, message, 10 * 60_000);
+  if (s === 404 || s === 410) return new ProviderError("not_found", s, message, 10 * 60_000);
   if (s >= 500 || s === 408) return new ProviderError("server", s, message);
   return new ProviderError("bad_request", s, message);
 }
