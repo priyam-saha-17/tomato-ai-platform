@@ -129,7 +129,7 @@ Overhead is the gateway's own time before the first token. Waiting for a provide
 
 ## Checked on the live link
 
-`scripts/smoke.ts` passed 23 of 23 checks on 27 Dec 2026 with real Gemini and Groq models. The first eval, 8 refund cases on each of 2 models:
+`scripts/smoke.ts` passed 29 of 29 checks on 27 Dec 2026 with real Gemini, Groq and Cloudflare models, including each provider alone and a burst of 25 parallel requests. The first eval, 8 refund cases on each of 2 models:
 
 | Prompt | gemini-3.1-flash-lite | gpt-oss-20b (Groq) |
 |---|---|---|

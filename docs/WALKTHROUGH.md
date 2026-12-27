@@ -54,7 +54,7 @@ Similar text does not mean the same answer. Six layers, in `cache.ts` and `cache
 1. **Isolation.** Every lookup filters by team id.
 2. **Scope.** System prompt, earlier turns, route, prompt version, output format and sampling settings must be identical. Only the last question may differ.
 3. **Never cached:** personal questions ("my order"), time-sensitive ones ("today"), anything with PII or tools, and answers that were cut off.
-4. **Threshold.** 0.80 by default, set per team. On the live link, two wordings of the France question scored 0.82.
+4. **Threshold.** 0.80 by default, set per team. On the live link, two wordings of the France question scored 0.82 with Gemini embeddings and 0.87 with Cloudflare's.
 5. **Detail check.** Numbers, names, negation and opposites must agree. "Capital of France" and "capital of Germany" are close as vectors, but the names differ, so it is a miss.
 6. **Second opinion.** If the two questions use the same key words, we reuse the answer. If any key word differs ("boil an egg", "fry an egg"), a small model must confirm they ask the same thing. No clear yes within 2.5 seconds means a miss.
 
