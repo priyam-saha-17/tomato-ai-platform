@@ -1,0 +1,19 @@
+# Runs scripts/smoke.ts against the live link with real models. Started by hand, because it spends free quota.
+name: Live check
+on:
+  workflow_dispatch:
+    inputs:
+      base_url: { description: "Live link, like https://tomato-ai-platform.onrender.com", required: true }
+permissions: { contents: read }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/smoke.ts
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}

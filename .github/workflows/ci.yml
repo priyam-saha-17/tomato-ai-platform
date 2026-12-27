@@ -1,0 +1,37 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: tomato, POSTGRES_PASSWORD: tomato, POSTGRES_DB: tomato_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U tomato" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t tomato .
+      - name: The container boots and serves the UI
+        run: |
+          docker compose up -d postgres redis
+          docker run -d --name app --network "$(docker network ls -q -f name=_default)" -p 8090:8080 --cpus 0.5 --memory 512m \
+            -e DATABASE_URL=postgres://tomato:tomato@postgres:5432/tomato -e REDIS_URL=redis://redis:6379 -e ADMIN_TOKEN=ci -e MOCK_PROVIDERS=true tomato
+          for i in $(seq 60); do curl -sf localhost:8090/healthz && curl -sf localhost:8090/ >/dev/null && exit 0; sleep 2; done
+          docker logs app; exit 1
+        env: { ADMIN_TOKEN: ci }

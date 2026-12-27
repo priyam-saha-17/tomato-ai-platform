@@ -2,7 +2,9 @@
 import { readFileSync } from "node:fs";
 import { pool, q } from "../shared/db.ts";
 import { redis } from "../shared/redis.ts";
-import { sha256 } from "../shared/ids.ts";
+import { newId, sha256 } from "../shared/ids.ts";
+import { findModel } from "../shared/catalog.ts";
+import { env } from "../shared/env.ts";
 import { internalKey } from "../shared/internal-keys.ts";
 import { log } from "../shared/log.ts";
 import { DATASETS, PROMPTS, resetShop } from "./seed-data.ts";
@@ -37,6 +39,11 @@ export async function migrate() {
     await q("INSERT INTO datasets (name, cases) VALUES ($1,$2) ON CONFLICT DO NOTHING", [name, JSON.stringify(cases)]);
   }
   if ((await q("SELECT count(*) AS n FROM shop_orders"))[0].n === 0) await resetShop();
+  // Start one real eval on the first deployment, so the Evals page is not empty. Two models from two providers.
+  if (!env.mockProviders && !(await q("SELECT 1 FROM eval_runs LIMIT 1")).length) {
+    const pair = ["mistral-small-latest", "gemini-3.1-flash-lite", "openai/gpt-oss-20b"].filter((id) => findModel(id)).slice(0, 2);
+    if (pair.length === 2) await q("INSERT INTO eval_runs (id, prompt_name, versions, models, dataset) VALUES ($1,'refund-triage','{1,2}',$2,'refund-triage-cases')", [newId("run"), pair]);
+  }
   log("migrate", "database ready");
 }
 

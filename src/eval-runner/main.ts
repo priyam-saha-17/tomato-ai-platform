@@ -23,7 +23,15 @@ async function judge(output: string, expected: string): Promise<boolean> {
   return JSON.parse(r.body.choices[0].message.content).pass === true;
 }
 
+const active = new Set<string>();
+/** A run can be announced twice (queue and start-up scan), so make sure it only runs once here. */
 async function runEval(runId: string) {
+  if (active.has(runId)) return;
+  active.add(runId);
+  try { await runEvalOnce(runId); } finally { active.delete(runId); }
+}
+
+async function runEvalOnce(runId: string) {
   const [run] = await q("SELECT * FROM eval_runs WHERE id = $1", [runId]);
   if (!run || run.status === "done") return;
   await q("UPDATE eval_runs SET status = 'running' WHERE id = $1", [runId]);
@@ -82,6 +90,6 @@ await Promise.all([
   // The queue only wakes us up; Postgres holds the run. Fire and forget, so a long run is not redelivered midway.
   consume(STREAMS.evals, "eval-runner", 1, async ([job]) => { void runEval(job.run_id); }, stop.signal),
   consume(STREAMS.shadow, "eval-runner", 1, async ([job]) => { await runShadow(job).catch((e) => log("eval-runner", "shadow job failed", { error: e.message })); }, stop.signal),
-  // Pick up runs that a restart interrupted.
-  q("SELECT id FROM eval_runs WHERE status = 'running'").then((runs) => { for (const r of runs) void runEval(r.id); }),
+  // Pick up runs that a restart interrupted, and the starter run created by migrate.ts.
+  q("SELECT id FROM eval_runs WHERE status IN ('queued','running')").then((runs) => { for (const r of runs) void runEval(r.id); }),
 ]);
