@@ -1,0 +1,36 @@
+{
+  "name": "tomato-ai-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenAI-compatible LLM gateway with routing, fallbacks, caching, guardrails, budgets, prompts, evals and tracing",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "gateway": "node src/gateway/main.ts",
+    "control": "node src/control/main.ts",
+    "trace-worker": "node src/trace-worker/main.ts",
+    "eval-runner": "node src/eval-runner/main.ts",
+    "agent": "node src/agent/main.ts",
+    "mock-provider": "node src/mock-provider/main.ts",
+    "dev": "node scripts/dev.ts",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-force-exit --test-concurrency=1 \"test/*.test.ts\"",
+    "loadtest": "node scripts/loadtest.ts",
+    "smoke": "node scripts/smoke.ts"
+  },
+  "dependencies": {
+    "ajv": "^8.21.0",
+    "ajv-formats": "^3.0.1",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "openai": "^7.82.1",
+    "typescript": "^7.1.2"
+  }
+}

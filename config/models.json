@@ -1,0 +1,21 @@
+{
+  "_note": "Prices are published paid-tier USD per 1M tokens (Dec 2026), used for budget accounting even though the keys run on free tiers. quality (0-1) and priorMs are starting estimates: evals show measured accuracy, and live latency replaces priorMs after the first calls.",
+  "providers": {
+    "gemini": { "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "keyEnv": "GEMINI_API_KEY" },
+    "groq": { "baseUrl": "https://api.groq.com/openai/v1", "keyEnv": "GROQ_API_KEY" },
+    "mistral": { "baseUrl": "https://api.mistral.ai/v1", "keyEnv": "MISTRAL_API_KEY" }
+  },
+  "models": [
+    { "id": "gemini-3.5-flash-lite", "provider": "gemini", "inUsd": 0.30, "outUsd": 2.50, "quality": 0.92, "priorMs": 900, "jsonSchema": true },
+    { "id": "gemini-3.1-flash-lite", "provider": "gemini", "inUsd": 0.25, "outUsd": 1.50, "quality": 0.86, "priorMs": 800, "jsonSchema": true },
+    { "id": "openai/gpt-oss-120b", "provider": "groq", "inUsd": 0.33, "outUsd": 0.71, "quality": 0.90, "priorMs": 600, "jsonSchema": false },
+    { "id": "openai/gpt-oss-20b", "provider": "groq", "inUsd": 0.17, "outUsd": 0.36, "quality": 0.80, "priorMs": 400, "jsonSchema": false },
+    { "id": "mistral-small-latest", "provider": "mistral", "inUsd": 0.15, "outUsd": 0.60, "quality": 0.84, "priorMs": 1000, "jsonSchema": true },
+    { "id": "ministral-8b-2512", "provider": "mistral", "inUsd": 0.15, "outUsd": 0.15, "quality": 0.75, "priorMs": 700, "jsonSchema": true }
+  ],
+  "embeddings": [
+    { "id": "gemini-embedding-001", "provider": "gemini" },
+    { "id": "gemini-embedding-2", "provider": "gemini" },
+    { "id": "mistral-embed", "provider": "mistral" }
+  ]
+}

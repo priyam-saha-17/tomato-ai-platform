@@ -1,0 +1,34 @@
+# One-click deployment on Render's free plan: New > Blueprint > pick this repo.
+# Render asks for the three provider keys; everything else is filled in automatically.
+services:
+  - type: web
+    name: tomato-ai-platform
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: GROQ_API_KEY, sync: false }
+      - { key: MISTRAL_API_KEY, sync: false }
+      - { key: ADMIN_TOKEN, generateValue: true }
+      - { key: INTERNAL_TOKEN, generateValue: true }
+      - { key: EVAL_HOOKS_ENABLED, value: "true" }
+      - { key: PUBLIC_DASHBOARD, value: "true" }
+      - { key: KEEP_AWAKE, value: "true" }
+      - key: DATABASE_URL
+        fromDatabase: { name: tomato-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: tomato-redis, property: connectionString }
+  - type: keyvalue
+    name: tomato-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: volatile-lru   # evict cache entries when full, never the queues
+    ipAllowList: []                 # private network only
+databases:
+  - name: tomato-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    ipAllowList: []

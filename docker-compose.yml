@@ -1,0 +1,47 @@
+# The full architecture, one container per service: docker compose up --build, then http://localhost:8080
+x-service: &service
+  build: .
+  image: tomato-ai-platform
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgres://tomato:tomato@postgres:5432/tomato
+    REDIS_URL: redis://redis:6379
+    GATEWAY_URL: http://gateway:4001
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GROQ_API_KEY: ${GROQ_API_KEY:-}
+    MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+    ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
+    EVAL_HOOKS_ENABLED: ${EVAL_HOOKS_ENABLED:-true}
+    MOCK_PROVIDERS: ${MOCK_PROVIDERS:-false}
+    MOCK_URL: http://mock-provider:4010
+  depends_on: &after-migrate
+    migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_USER: tomato, POSTGRES_PASSWORD: tomato, POSTGRES_DB: tomato }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tomato"], interval: 3s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+  migrate:
+    <<: *service
+    restart: "no"
+    command: node src/control/migrate.ts
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+  gateway:      { <<: *service, command: node src/gateway/main.ts }
+  control:      { <<: *service, command: node src/control/main.ts }
+  trace-worker: { <<: *service, command: node src/trace-worker/main.ts }
+  eval-runner:  { <<: *service, command: node src/eval-runner/main.ts }
+  agent:        { <<: *service, command: node src/agent/main.ts }
+  mock-provider: { <<: *service, command: node src/mock-provider/main.ts, profiles: [mock] }
+  proxy:
+    image: nginx:alpine
+    ports: ["8080:8080"]
+    volumes: ["./deploy/nginx.conf:/template.conf:ro"]
+    command: sh -c "sed -e s/__PORT__/8080/ -e s/__GATEWAY__/gateway:4001/ -e s/__CONTROL__/control:4002/ -e s/__AGENT__/agent:4003/ /template.conf > /tmp/nginx.conf && nginx -c /tmp/nginx.conf -g 'daemon off;'"
+    depends_on: [gateway, control, agent]
+
+volumes: { pgdata: {} }
