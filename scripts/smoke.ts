@@ -32,6 +32,17 @@ await check("M1 tool calls", async () => {
 });
 await check("M1 bad key gives 401", async () => must((await ask("wrong", "hi")).status === 401, "not 401"));
 for (const p of providers) await check(`M2 still works when ${p} fails`, async () => { const r = await ask(key, `Say hello. Ref ${p}`, { "X-Tomato-Chaos": `fail-provider=${p}` }); must(r.status === 200 && r.h("provider") !== p, r.text.slice(0, 300)); return `served by ${r.h("provider")}`; });
+for (const p of providers) await check(`M1 ${p} alone handles streaming tool calls`, async () => {
+  const r = await ask(key, { stream: true, max_tokens: 400, messages: [{ role: "user", content: "What is the weather in Pune? Use the tool." }], tools: [{ type: "function", function: { name: "get_weather", description: "Weather for a city", parameters: { type: "object", properties: { city: { type: "string" } }, required: ["city"] } } }] },
+    { "X-Tomato-Chaos": `fail-provider=${providers.filter((x) => x !== p).join(",")}` });
+  must(r.status === 200, r.text.slice(0, 400));
+  const calls = r.text.split("\n").filter((l) => l.startsWith("data: {")).flatMap((l) => JSON.parse(l.slice(6)).choices?.[0]?.delta?.tool_calls ?? []);
+  must(calls.some((c: any) => c.function?.name === "get_weather") && /pune/i.test(JSON.parse(calls.map((c: any) => c.function?.arguments ?? "").join("")).city), JSON.stringify(calls).slice(0, 400)); return r.h("model")!;
+});
+await check("M2 a burst of 25 parallel requests all succeed", async () => {
+  const rs = await Promise.all(Array.from({ length: 25 }, (_, i) => ask(key, `Reply with only the number ${i + 100}.`))); const bad = rs.filter((r) => r.status !== 200);
+  must(!bad.length, `${bad.length} failed: ${bad[0]?.text.slice(0, 300)}`); return [...new Set(rs.map((r) => r.h("provider")))].join(", ");
+});
 for (const p of ["cheapest", "fastest", "best"]) await check(`M2 policy ${p}`, async () => { const r = await ask(key, { model: p, messages: [{ role: "user", content: `Say ok ${p}` }] }); must(r.status === 200, r.text.slice(0, 300)); return r.h("model")!; });
 await check("M3 rpm limit gives 429", async () => { const k = await team({ rpm: 1 }); must((await ask(k, "Say one.")).status === 200, "first call failed"); const r = await ask(k, "Say two."); must(r.status === 429 && r.json.error.code === "rate_limit_exceeded", r.text); });
 await check("M3 budget gives 429", async () => { const r = await ask(await team({ budget_inr: 0 }), "Hi"); must(r.status === 429 && r.json.error.code === "budget_exceeded", r.text); });
